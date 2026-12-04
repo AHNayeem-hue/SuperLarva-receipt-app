@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b4a1c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>SUPER LARVA Receipt Maker</title>
+<style>
+  :root {
+    --green-dark: #0b4a1c;
+    --green: #2f9e44;
+    --cream: #f6f7e6;
+    --ink: #1b2a1f;
+    --mute: #5b6b5f;
+    --line: #d5dbbf;
+    --field: #ffffff;
+    --danger: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: "Noto Sans Bengali", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.45;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  header {
+    background: var(--green-dark);
+    color: #fff;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  header img { width: 48px; height: 48px; border-radius: 50%; background: var(--cream); }
+  header h1 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: .01em; }
+  header p { margin: 0; font-size: .85rem; opacity: .85; }
+  main { max-width: 560px; margin: 0 auto; padding: 8px 16px 40px; }
+  section { padding: 16px 0; border-bottom: 1px solid var(--line); }
+  section:last-of-type { border-bottom: 0; }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--green-dark); }
+  label { display: block; font-size: .9rem; color: var(--mute); margin: 10px 0 4px; }
+  input, textarea {
+    width: 100%; font: inherit; color: var(--ink);
+    background: var(--field);
+    border: 1.5px solid var(--line); border-radius: 10px;
+    padding: 11px 12px;
+  }
+  input:focus, textarea:focus, button:focus-visible, summary:focus-visible {
+    outline: 3px solid var(--green); outline-offset: 1px; border-color: var(--green);
+  }
+  textarea { resize: vertical; min-height: 64px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .item {
+    border: 1.5px solid var(--line); border-radius: 12px;
+    padding: 10px 12px 12px; margin-bottom: 12px; background: #fbfcf2;
+  }
+  .item-head { display: flex; justify-content: space-between; align-items: center; }
+  .item-head strong { color: var(--green-dark); font-size: .95rem; }
+  .linkbtn {
+    background: none; border: 0; color: var(--danger); font: inherit; font-size: .9rem;
+    padding: 6px 4px; cursor: pointer;
+  }
+  .btn {
+    display: block; width: 100%; font: inherit; font-weight: 700;
+    border: 0; border-radius: 12px; padding: 14px 16px; cursor: pointer;
+    background: var(--green-dark); color: #fff;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn.alt { background: #fff; color: var(--green-dark); border: 2px solid var(--green-dark); }
+  .btn.ghost { background: transparent; color: var(--mute); font-weight: 600; }
+  .btn + .btn { margin-top: 10px; }
+  .sum { display: flex; justify-content: space-between; padding: 4px 0; }
+  .sum.total { font-weight: 700; font-size: 1.15rem; color: var(--green-dark); border-top: 1.5px solid var(--line); margin-top: 6px; padding-top: 8px; }
+  #out { width: 100%; border: 1.5px solid var(--line); border-radius: 10px; display: none; background: #fff; }
+  #actions { display: none; margin-top: 12px; }
+  .err { color: var(--danger); font-size: .95rem; min-height: 1.3em; margin: 8px 0 0; }
+  .status { text-align: center; color: var(--mute); font-size: .85rem; padding-top: 8px; }
+  details summary { cursor: pointer; font-weight: 700; color: var(--green-dark); padding: 6px 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .btn { transition: transform .08s ease; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="logo.png" alt="SUPER LARVA logo">
+  <div>
+    <h1>SUPER LARVA</h1>
+    <p>Receipt maker</p>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>Customer</h2>
+    <label for="cName">Name</label>
+    <input id="cName" autocomplete="off" placeholder="Customer name">
+    <label for="cPhone">Mobile number</label>
+    <input id="cPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="01XXXXXXXXX">
+    <label for="cAddr">Address</label>
+    <textarea id="cAddr" placeholder="Delivery address"></textarea>
+  </section>
+
+  <section>
+    <h2>Products</h2>
+    <div id="items"></div>
+    <button class="btn alt" id="addItem" type="button">Add another product</button>
+  </section>
+
+  <section>
+    <h2>Payment</h2>
+    <div class="row2">
+      <div>
+        <label for="delivery">Delivery charge</label>
+        <input id="delivery" type="number" inputmode="decimal" min="0" placeholder="0">
+      </div>
+      <div>
+        <label for="paid">Paid so far</label>
+        <input id="paid" type="number" inputmode="decimal" min="0" placeholder="0">
+      </div>
+    </div>
+    <div class="row2">
+      <div>
+        <label for="rNo">Receipt no.</label>
+        <input id="rNo" autocomplete="off">
+      </div>
+      <div>
+        <label for="rDate">Date</label>
+        <input id="rDate" type="date">
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <div class="sum"><span>Subtotal</span><span id="sSub">0</span></div>
+      <div class="sum"><span>Delivery</span><span id="sDel">0</span></div>
+      <div class="sum total"><span>Total</span><span id="sTot">0</span></div>
+    </div>
+  </section>
+
+  <section>
+    <button class="btn" id="make" type="button">Make receipt image</button>
+    <p class="err" id="err" role="alert"></p>
+    <img id="out" alt="Generated receipt">
+    <div id="actions">
+      <button class="btn" id="share" type="button">Send to customer</button>
+      <button class="btn alt" id="save" type="button">Save image to phone</button>
+      <button class="btn ghost" id="reset" type="button">Start a new receipt</button>
+    </div>
+  </section>
+
+  <section>
+    <details>
+      <summary>Shop details (saved on this phone)</summary>
+      <label for="sPhone">Shop phone</label>
+      <input id="sPhone" type="tel" inputmode="tel" autocomplete="off">
+      <label for="sAddr">Shop address (optional)</label>
+      <input id="sAddr" autocomplete="off">
+      <label for="sNote">Message at the bottom</label>
+      <input id="sNote" autocomplete="off">
+      <label for="sCur">Currency symbol</label>
+      <input id="sCur" autocomplete="off" maxlength="4">
+      <button class="btn alt" id="saveSettings" type="button" style="margin-top:14px">Save shop details</button>
+    </details>
+  </section>
+
+  <p class="status" id="status"></p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+
+  // ---------- safe storage (works even if the browser blocks it) ----------
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+
+  var DEFAULTS = {
+    shopPhone: '01575046796',
+    shopAddr: '',
+    note: 'Thank you for your order!',
+    cur: '\u09F3'
+  };
+
+  function settings() {
+    return {
+      shopPhone: store.get('sl_phone', DEFAULTS.shopPhone),
+      shopAddr: store.get('sl_addr', DEFAULTS.shopAddr),
+      note: store.get('sl_note', DEFAULTS.note),
+      cur: store.get('sl_cur', DEFAULTS.cur)
+    };
+  }
+
+  function loadSettingsUI() {
+    var s = settings();
+    $('#sPhone').value = s.shopPhone;
+    $('#sAddr').value = s.shopAddr;
+    $('#sNote').value = s.note;
+    $('#sCur').value = s.cur;
+  }
+
+  $('#saveSettings').addEventListener('click', function () {
+    store.set('sl_phone', $('#sPhone').value.trim());
+    store.set('sl_addr', $('#sAddr').value.trim());
+    store.set('sl_note', $('#sNote').value.trim());
+    store.set('sl_cur', $('#sCur').value.trim() || DEFAULTS.cur);
+    $('#saveSettings').textContent = 'Saved';
+    setTimeout(function () { $('#saveSettings').textContent = 'Save shop details'; }, 1500);
+  });
+
+  // ---------- receipt number + date ----------
+  function pad(n, len) { n = String(n); while (n.length < len) n = '0' + n; return n; }
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2);
+  }
+  function nextNo() { return 'SL-' + pad(store.get('sl_next', '1'), 4); }
+  function bumpNo(current) {
+    var m = /^(\D*)(\d+)$/.exec(current.trim());
+    var next = m ? m[1] + pad(parseInt(m[2], 10) + 1, m[2].length) : nextNo();
+    store.set('sl_next', String(parseInt((/(\d+)$/.exec(next) || [0, 1])[1], 10)));
+    $('#rNo').value = next;
+  }
+  function fmtDate(iso) {
+    var p = (iso || todayISO()).split('-');
+    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return p[2] + ' ' + months[parseInt(p[1], 10) - 1] + ' ' + p[0];
+  }
+
+  // ---------- product rows ----------
+  var itemsEl = $('#items');
+  function addItem() {
+    var n = itemsEl.children.length + 1;
+    var div = document.createElement('div');
+    div.className = 'item';
+    div.innerHTML =
+      '<div class="item-head"><strong class="num">Product ' + n + '</strong>' +
+      '<button type="button" class="linkbtn rm">Remove</button></div>' +
+      '<label>Product and details</label>' +
+      '<textarea class="iName" placeholder="e.g. Superworms, 500 g live"></textarea>' +
+      '<div class="row2">' +
+        '<div><label>Quantity</label><input class="iQty" type="number" inputmode="decimal" min="0" placeholder="1"></div>' +
+        '<div><label>Price (each)</label><input class="iPrice" type="number" inputmode="decimal" min="0" placeholder="0"></div>' +
+      '</div>';
+    div.querySelector('.rm').addEventListener('click', function () {
+      if (itemsEl.children.length > 1) { div.remove(); renumber(); updateSums(); }
+      else { div.querySelectorAll('input,textarea').forEach(function (i) { i.value = ''; }); updateSums(); }
+    });
+    itemsEl.appendChild(div);
+  }
+  function renumber() {
+    itemsEl.querySelectorAll('.num').forEach(function (el, i) { el.textContent = 'Product ' + (i + 1); });
+  }
+  $('#addItem').addEventListener('click', addItem);
+
+  function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+  function money(n) {
+    var r = Math.round(n * 100) / 100;
+    return r.toLocaleString('en-US', { minimumFractionDigits: (r % 1 ? 2 : 0), maximumFractionDigits: 2 });
+  }
+
+  function readItems() {
+    var out = [];
+    itemsEl.querySelectorAll('.item').forEach(function (row) {
+      var name = row.querySelector('.iName').value.trim();
+      var qtyRaw = row.querySelector('.iQty').value;
+      var qty = qtyRaw === '' ? 1 : num(qtyRaw);
+      var price = num(row.querySelector('.iPrice').value);
+      if (name || price > 0) out.push({ name: name || 'Item', qty: qty, price: price, amt: qty * price });
+    });
+    return out;
+  }
+
+  function updateSums() {
+    var items = readItems();
+    var sub = items.reduce(function (a, b) { return a + b.amt; }, 0);
+    var del = num($('#delivery').value);
+    var cur = settings().cur;
+    $('#sSub').textContent = cur + ' ' + money(sub);
+    $('#sDel').textContent = cur + ' ' + money(del);
+    $('#sTot').textContent = cur + ' ' + money(sub + del);
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target.closest('#items') || e.target.id === 'delivery') updateSums();
+  });
+
+  // ---------- receipt drawing ----------
+  var FONT = '"Noto Sans Bengali","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif';
+  var C = { dark: '#0b4a1c', green: '#2f9e44', cream: '#f6f7e6', ink: '#1b2a1f', mute: '#5b6b5f', line: '#cfd6b4' };
+
+  function loadLogo() {
+    return new Promise(function (res) {
+      var img = new Image();
+      img.onload = function () { res(img); };
+      img.onerror = function () { res(null); };
+      img.src = 'logo.png';
+    });
+  }
+
+  function wrap(ctx, text, maxW) {
+    var lines = [];
+    String(text).split('\n').forEach(function (para) {
+      var line = '';
+      para.split(/\s+/).forEach(function (w) {
+        if (!w) return;
+        var t = line ? line + ' ' + w : w;
+        if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; }
+        else line = t;
+      });
+      lines.push(line);
+    });
+    return lines.length ? lines : [''];
+  }
+
+  function rrect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  async function render(d) {
+    try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+    var logo = await loadLogo();
+    var W = 900, P = 64, R = W - P;
+    var tall = document.createElement('canvas');
+    tall.width = W; tall.height = 4000;
+    var x = tall.getContext('2d');
+    x.fillStyle = C.cream; x.fillRect(0, 0, W, 4000);
+    var y = P;
+
+    // header
+    if (logo) { x.drawImage(logo, W / 2 - 80, y, 160, 160); }
+    y += 160 + 40;
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    x.fillStyle = C.dark; x.font = '800 46px ' + FONT;
+    x.fillText('SUPER LARVA', W / 2, y); y += 36;
+    x.fillStyle = C.mute; x.font = 'italic 600 24px ' + FONT;
+    x.fillText('Premium Insect Protein', W / 2, y); y += 34;
+    x.font = '500 24px ' + FONT;
+    if (d.shop.shopAddr) { wrap(x, d.shop.shopAddr, W - 2 * P).forEach(function (l) { x.fillText(l, W / 2, y); y += 32; }); }
+    if (d.shop.shopPhone) { x.fillText('Call / WhatsApp: ' + d.shop.shopPhone, W / 2, y); y += 32; }
+    y += 14;
+    x.strokeStyle = C.green; x.lineWidth = 3;
+    x.beginPath(); x.moveTo(P, y); x.lineTo(R, y); x.stroke();
+    y += 44;
+
+    // receipt meta
+    x.textAlign = 'left'; x.fillStyle = C.dark; x.font = '800 32px ' + FONT;
+    x.fillText('RECEIPT', P, y);
+    x.textAlign = 'right'; x.fillStyle = C.ink; x.font = '600 26px ' + FONT;
+    x.fillText('No. ' + d.no, R, y); y += 36;
+    x.fillStyle = C.mute; x.font = '500 24px ' + FONT;
+    x.fillText(fmtDate(d.date), R, y);
+    y += 30;
+
+    // customer
+    x.textAlign = 'left'; x.fillStyle = C.mute; x.font = '600 22px ' + FONT;
+    x.fillText('Billed to', P, y); y += 38;
+    x.fillStyle = C.ink; x.font = '700 30px ' + FONT;
+    wrap(x, d.name, W - 2 * P).forEach(function (l) { x.fillText(l, P, y); y += 40; });
+    x.font = '500 26px ' + FONT; x.fillStyle = C.ink;
+    if (d.phone) { x.fillText(d.phone, P, y); y += 36; }
+    if (d.addr) { wrap(x, d.addr, W - 2 * P).forEach(function (l) { x.fillText(l, P, y); y += 36; }); }
+    y += 22;
+
+    // table header
+    var cQty = 500, cPrice = 670, cAmt = R - 12, itemW = 330;
+    x.fillStyle = C.dark; rrect(x, P, y, R - P, 52, 10); x.fill();
+    x.fillStyle = '#fff'; x.font = '700 24px ' + FONT; x.textBaseline = 'middle';
+    x.textAlign = 'left'; x.fillText('Product', P + 16, y + 27);
+    x.textAlign = 'right';
+    x.fillText('Qty', cQty, y + 27); x.fillText('Price', cPrice, y + 27); x.fillText('Amount', cAmt, y + 27);
+    x.textBaseline = 'alphabetic';
+    y += 52;
+
+    // rows
+    var cur = d.shop.cur;
+    d.items.forEach(function (it, i) {
+      x.font = '500 26px ' + FONT;
+      var lines = wrap(x, it.name, itemW);
+      var h = Math.max(lines.length * 36, 36) + 28;
+      x.textAlign = 'left'; x.fillStyle = C.ink;
+      lines.forEach(function (l, k) { x.fillText(l, P + 16, y + 14 + 28 + k * 36 - 4); });
+      x.textAlign = 'right';
+      var base = y + 14 + 28 - 4;
+      x.fillText(money(it.qty), cQty, base);
+      x.fillText(money(it.price), cPrice, base);
+      x.font = '700 26px ' + FONT;
+      x.fillText(money(it.amt), cAmt, base);
+      y += h;
+      x.strokeStyle = C.line; x.lineWidth = 1.5;
+      x.beginPath(); x.moveTo(P, y); x.lineTo(R, y); x.stroke();
+    });
+    y += 30;
+
+    // totals
+    var lx = 430;
+    function line(label, val, bold) {
+      x.font = (bold ? '700 ' : '500 ') + '27px ' + FONT; x.fillStyle = C.ink;
+      x.textAlign = 'left'; x.fillText(label, lx, y);
+      x.textAlign = 'right'; x.fillText(val, cAmt, y);
+      y += 42;
+    }
+    line('Subtotal', cur + ' ' + money(d.sub));
+    if (d.delivery > 0) line('Delivery', cur + ' ' + money(d.delivery));
+    y += 2;
+    x.fillStyle = C.dark; rrect(x, lx - 16, y - 14, R - lx + 16, 70, 12); x.fill();
+    x.fillStyle = '#fff'; x.font = '800 32px ' + FONT;
+    x.textAlign = 'left'; x.fillText('Total', lx, y + 32);
+    x.textAlign = 'right'; x.fillText(cur + ' ' + money(d.total), cAmt, y + 32);
+    y += 70 + 40;
+    if (d.paid > 0) {
+      line('Paid', cur + ' ' + money(d.paid));
+      var due = d.total - d.paid;
+      x.fillStyle = due > 0 ? '#b3261e' : C.green;
+      x.font = '800 30px ' + FONT;
+      x.textAlign = 'left'; x.fillText(due > 0 ? 'Due' : 'Fully paid', lx, y);
+      x.textAlign = 'right'; x.fillText(due > 0 ? cur + ' ' + money(due) : '\u2713', cAmt, y);
+      y += 46;
+    }
+
+    // footer
+    y += 24;
+    x.strokeStyle = C.green; x.lineWidth = 3;
+    x.beginPath(); x.moveTo(P, y); x.lineTo(R, y); x.stroke();
+    y += 46;
+    x.textAlign = 'center'; x.fillStyle = C.dark; x.font = '700 28px ' + FONT;
+    if (d.shop.note) { wrap(x, d.shop.note, W - 2 * P).forEach(function (l) { x.fillText(l, W / 2, y); y += 38; }); }
+    y += P - 10;
+
+    // final canvas with border
+    var H = Math.ceil(y);
+    var out = document.createElement('canvas');
+    out.width = W; out.height = H;
+    var o = out.getContext('2d');
+    o.drawImage(tall, 0, 0, W, H, 0, 0, W, H);
+    o.strokeStyle = C.dark; o.lineWidth = 8; rrect(o, 14, 14, W - 28, H - 28, 22); o.stroke();
+    o.strokeStyle = C.green; o.lineWidth = 2; rrect(o, 28, 28, W - 56, H - 56, 14); o.stroke();
+    return out;
+  }
+
+  // ---------- actions ----------
+  var currentBlob = null, currentName = 'receipt.png';
+
+  function showErr(m) { $('#err').textContent = m || ''; }
+
+  $('#make').addEventListener('click', async function () {
+    showErr('');
+    var name = $('#cName').value.trim();
+    var items = readItems().filter(function (i) { return i.qty > 0 && i.price > 0; });
+    if (!name) { showErr('Enter the customer name.'); $('#cName').focus(); return; }
+    if (!items.length) { showErr('Add at least one product with a quantity and a price.'); return; }
+
+    var sub = items.reduce(function (a, b) { return a + b.amt; }, 0);
+    var delivery = num($('#delivery').value);
+    var data = {
+      name: name, phone: $('#cPhone').value.trim(), addr: $('#cAddr').value.trim(),
+      items: items, sub: sub, delivery: delivery, total: sub + delivery,
+      paid: num($('#paid').value),
+      no: $('#rNo').value.trim() || nextNo(), date: $('#rDate').value || todayISO(),
+      shop: settings()
+    };
+
+    var btn = $('#make'); btn.disabled = true; btn.textContent = 'Making receipt...';
+    try {
+      var canvas = await render(data);
+      var blob = await new Promise(function (res) { canvas.toBlob(res, 'image/png'); });
+      if (!blob) throw new Error('Could not create the image.');
+      currentBlob = blob;
+      currentName = ('receipt-' + data.no + '-' + name).replace(/[^\w\u0980-\u09FF-]+/g, '_') + '.png';
+      var out = $('#out');
+      if (out.dataset.url) URL.revokeObjectURL(out.dataset.url);
+      out.dataset.url = URL.createObjectURL(blob);
+      out.src = out.dataset.url; out.style.display = 'block';
+      $('#actions').style.display = 'block';
+      bumpNo(data.no);
+      out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {
+      showErr('Something went wrong: ' + e.message);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Make receipt image';
+    }
+  });
+
+  function saveImage() {
+    if (!currentBlob) return;
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(currentBlob);
+    a.download = currentName;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  $('#save').addEventListener('click', saveImage);
+
+  $('#share').addEventListener('click', async function () {
+    if (!currentBlob) return;
+    var file = new File([currentBlob], currentName, { type: 'image/png' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'SUPER LARVA Receipt' });
+      } else {
+        saveImage();
+        showErr('Sharing is not supported here, so the image was saved. Send it from your gallery.');
+      }
+    } catch (e) {
+      if (e && e.name !== 'AbortError') { saveImage(); showErr('Could not open Share, so the image was saved instead.'); }
+    }
+  });
+
+  $('#reset').addEventListener('click', function () {
+    ['#cName', '#cPhone', '#cAddr', '#delivery', '#paid'].forEach(function (s) { $(s).value = ''; });
+    itemsEl.innerHTML = ''; addItem(); updateSums();
+    $('#out').style.display = 'none'; $('#actions').style.display = 'none'; showErr('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  // ---------- start ----------
+  loadSettingsUI();
+  $('#rNo').value = nextNo();
+  $('#rDate').value = todayISO();
+  addItem();
+  updateSums();
+
+  // ---------- offline support ----------
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').then(function () {
+      return navigator.serviceWorker.ready;
+    }).then(function () {
+      $('#status').textContent = 'Ready to use offline.';
+    }).catch(function () {
+      $('#status').textContent = 'Offline mode is not available in this browser.';
+    });
+  }
+})();
+</script>
+</body>
+</html>
