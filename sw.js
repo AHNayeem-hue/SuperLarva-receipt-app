@@ -1,6 +1,6 @@
 // SUPER LARVA Receipt - offline cache.
-// When you change any file, bump the version number below (v1 -> v2).
-const CACHE = 'sl-receipt-v1';
+// When you change any file, bump the version number below (v2 -> v3).
+const CACHE = 'sl-receipt-v2';
 const FILES = ['./', 'index.html', 'manifest.json', 'logo.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
