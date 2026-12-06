@@ -81,6 +81,31 @@
   .err { color: var(--danger); font-size: .95rem; min-height: 1.3em; margin: 8px 0 0; }
   .status { text-align: center; color: var(--mute); font-size: .85rem; padding-top: 8px; }
   details summary { cursor: pointer; font-weight: 700; color: var(--green-dark); padding: 6px 0; }
+  [hidden] { display: none !important; }
+  .tabs { display: flex; background: var(--green-dark); padding: 0 12px 10px; gap: 8px; }
+  .tabs button {
+    flex: 1; font: inherit; font-weight: 600; color: #dfe8d2; background: transparent;
+    border: 0; border-bottom: 3px solid transparent; padding: 8px 4px; cursor: pointer;
+  }
+  .tabs button.on { color: #fff; border-bottom-color: #8fd19e; }
+  .muted { color: var(--mute); font-size: .92rem; margin: 0 0 10px; }
+  .rec { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+  .rec .recmain {
+    flex: 1; text-align: left; background: none; border: 0; font: inherit; color: var(--ink);
+    padding: 12px 2px; cursor: pointer; min-width: 0;
+  }
+  .rec .recmain b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rec .recmain span { font-size: .85rem; color: var(--mute); }
+  .badge { font-size: .78rem; padding: 3px 8px; border-radius: 99px; white-space: nowrap; background: #fff3cd; color: #7a5b00; }
+  .badge.ok { background: #d9f2de; color: var(--green-dark); }
+  .empty { color: var(--mute); padding: 8px 0; }
+  #viewer {
+    position: fixed; inset: 0; background: rgba(10,25,14,.7); overflow-y: auto; z-index: 20;
+    padding: calc(14px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  #viewer .panel { max-width: 520px; margin: 0 auto; background: var(--cream); border-radius: 14px; padding: 14px; }
+  #viewer img { width: 100%; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; display: block; margin-bottom: 12px; }
+  #viewer .gone { padding: 18px 4px; color: var(--mute); }
   @media (prefers-reduced-motion: no-preference) {
     .btn { transition: transform .08s ease; }
   }
@@ -96,7 +121,13 @@
   </div>
 </header>
 
+<nav class="tabs">
+  <button id="tabNew" class="on" type="button">New receipt</button>
+  <button id="tabList" type="button">Saved receipts</button>
+</nav>
+
 <main>
+  <div id="viewNew">
   <section>
     <h2>Customer</h2>
     <label for="cName">Name</label>
@@ -153,6 +184,21 @@
     </div>
   </section>
 
+  </div>
+
+  <div id="viewList" hidden>
+    <section>
+      <h2>Saved receipts</h2>
+      <p class="muted" id="syncLine"></p>
+      <button class="btn alt" id="syncNow" type="button">Upload now</button>
+    </section>
+    <section>
+      <div id="list"></div>
+      <button class="btn ghost" id="more" type="button" hidden>Show more</button>
+      <button class="btn ghost" id="free" type="button">Free up phone space</button>
+    </section>
+  </div>
+
   <section>
     <details>
       <summary>Shop details (saved on this phone)</summary>
@@ -164,12 +210,29 @@
       <input id="sNote" autocomplete="off">
       <label for="sCur">Currency symbol</label>
       <input id="sCur" autocomplete="off" maxlength="4">
+      <label for="sPrefix">Receipt prefix (use a different one on each phone, e.g. SL-A, SL-B)</label>
+      <input id="sPrefix" autocomplete="off">
+      <label for="sUrl">Google Drive sync link</label>
+      <input id="sUrl" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
+      <label for="sPass">Sync passcode</label>
+      <input id="sPass" type="password" autocomplete="off">
       <button class="btn alt" id="saveSettings" type="button" style="margin-top:14px">Save shop details</button>
     </details>
   </section>
 
   <p class="status" id="status"></p>
 </main>
+
+<div id="viewer" hidden>
+  <div class="panel">
+    <div id="vBody"></div>
+    <button class="btn" id="vShare" type="button">Send to customer</button>
+    <button class="btn alt" id="vSave" type="button">Save image to phone</button>
+    <p class="err" id="vNote" role="alert"></p>
+    <button class="btn ghost" id="vDelete" type="button">Delete from this phone</button>
+    <button class="btn ghost" id="vClose" type="button">Close</button>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -194,7 +257,10 @@
       shopPhone: store.get('sl_phone', DEFAULTS.shopPhone),
       shopAddr: store.get('sl_addr', DEFAULTS.shopAddr),
       note: store.get('sl_note', DEFAULTS.note),
-      cur: store.get('sl_cur', DEFAULTS.cur)
+      cur: store.get('sl_cur', DEFAULTS.cur),
+      prefix: store.get('sl_prefix', 'SL'),
+      syncUrl: store.get('sl_url', ''),
+      pass: store.get('sl_pass', '')
     };
   }
 
@@ -204,6 +270,9 @@
     $('#sAddr').value = s.shopAddr;
     $('#sNote').value = s.note;
     $('#sCur').value = s.cur;
+    $('#sPrefix').value = s.prefix;
+    $('#sUrl').value = s.syncUrl;
+    $('#sPass').value = s.pass;
   }
 
   $('#saveSettings').addEventListener('click', function () {
@@ -211,6 +280,11 @@
     store.set('sl_addr', $('#sAddr').value.trim());
     store.set('sl_note', $('#sNote').value.trim());
     store.set('sl_cur', $('#sCur').value.trim() || DEFAULTS.cur);
+    store.set('sl_prefix', $('#sPrefix').value.trim() || 'SL');
+    store.set('sl_url', $('#sUrl').value.trim());
+    store.set('sl_pass', $('#sPass').value);
+    $('#rNo').value = nextNo();
+    refreshCounts(); syncAll(false);
     $('#saveSettings').textContent = 'Saved';
     setTimeout(function () { $('#saveSettings').textContent = 'Save shop details'; }, 1500);
   });
@@ -221,7 +295,7 @@
     var d = new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2);
   }
-  function nextNo() { return 'SL-' + pad(store.get('sl_next', '1'), 4); }
+  function nextNo() { return (settings().prefix || 'SL') + '-' + pad(store.get('sl_next', '1'), 4); }
   function bumpNo(current) {
     var m = /^(\D*)(\d+)$/.exec(current.trim());
     var next = m ? m[1] + pad(parseInt(m[2], 10) + 1, m[2].length) : nextNo();
@@ -453,7 +527,7 @@
   // ---------- actions ----------
   var currentBlob = null, currentName = 'receipt.png';
 
-  function showErr(m) { $('#err').textContent = m || ''; }
+  function showErr(m) { $('#err').textContent = m || ''; var v = $('#vNote'); if (v) v.textContent = m || ''; }
 
   $('#make').addEventListener('click', async function () {
     showErr('');
@@ -479,6 +553,7 @@
       if (!blob) throw new Error('Could not create the image.');
       currentBlob = blob;
       currentName = ('receipt-' + data.no + '-' + name).replace(/[^\w\u0980-\u09FF-]+/g, '_') + '.png';
+      await persist(data, blob);
       var out = $('#out');
       if (out.dataset.url) URL.revokeObjectURL(out.dataset.url);
       out.dataset.url = URL.createObjectURL(blob);
@@ -503,7 +578,7 @@
   }
   $('#save').addEventListener('click', saveImage);
 
-  $('#share').addEventListener('click', async function () {
+  async function shareImage() {
     if (!currentBlob) return;
     var file = new File([currentBlob], currentName, { type: 'image/png' });
     try {
@@ -516,7 +591,8 @@
     } catch (e) {
       if (e && e.name !== 'AbortError') { saveImage(); showErr('Could not open Share, so the image was saved instead.'); }
     }
-  });
+  }
+  $('#share').addEventListener('click', shareImage);
 
   $('#reset').addEventListener('click', function () {
     ['#cName', '#cPhone', '#cAddr', '#delivery', '#paid'].forEach(function (s) { $(s).value = ''; });
@@ -525,12 +601,235 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
+  // ---------- saved receipts (stored on the phone, works offline) ----------
+  var dbp = null;
+  function getDB() {
+    if (dbp) return dbp;
+    dbp = new Promise(function (res, rej) {
+      if (!window.indexedDB) { rej(new Error('Storage not available')); return; }
+      var r = indexedDB.open('sl_receipts', 1);
+      r.onupgradeneeded = function () {
+        r.result.createObjectStore('meta', { keyPath: 'id' });
+        r.result.createObjectStore('img');
+      };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+    return dbp;
+  }
+  function req(store, mode, fn) {
+    return getDB().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction(store, mode);
+        var q = fn(t.objectStore(store));
+        t.oncomplete = function () { res(q ? q.result : undefined); };
+        t.onerror = t.onabort = function () { rej(t.error); };
+      });
+    });
+  }
+  function dbAll() { return req('meta', 'readonly', function (s) { return s.getAll(); }).then(function (r) { return r || []; }); }
+  function dbPut(m) { return req('meta', 'readwrite', function (s) { return s.put(m); }); }
+  function dbDel(id) { return req('meta', 'readwrite', function (s) { return s.delete(id); }); }
+  function imgPut(id, b) { return req('img', 'readwrite', function (s) { return s.put(b, id); }); }
+  function imgGet(id) { return req('img', 'readonly', function (s) { return s.get(id); }); }
+  function imgDel(id) { return req('img', 'readwrite', function (s) { return s.delete(id); }); }
+
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function safeName(s) { return String(s).replace(/[^\w\u0980-\u09FF-]+/g, '_').slice(0, 40); }
+
+  async function persist(data, blob) {
+    try {
+      var id = newId();
+      var rec = {
+        id: id, created: Date.now(), no: data.no, date: data.date,
+        name: data.name, phone: data.phone, addr: data.addr, items: data.items,
+        sub: data.sub, delivery: data.delivery, total: data.total, paid: data.paid,
+        prefix: data.shop.prefix, cur: data.shop.cur,
+        fileName: safeName(data.no) + '_' + safeName(data.name) + '_' + id + '.png',
+        synced: false, hasImg: true
+      };
+      await imgPut(id, blob);
+      await dbPut(rec);
+      currentId = id;
+      refreshCounts();
+      syncAll(false);
+    } catch (e) {
+      showErr('Receipt made, but a copy could not be saved on this phone.');
+    }
+  }
+  var currentId = null;
+
+  // ---------- views ----------
+  function showView(v) {
+    $('#viewNew').hidden = v !== 'new';
+    $('#viewList').hidden = v !== 'list';
+    $('#tabNew').classList.toggle('on', v === 'new');
+    $('#tabList').classList.toggle('on', v === 'list');
+    if (v === 'list') refreshList();
+    window.scrollTo(0, 0);
+  }
+  $('#tabNew').addEventListener('click', function () { showView('new'); });
+  $('#tabList').addEventListener('click', function () { showView('list'); });
+
+  var listLimit = 30;
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function syncMessage(pending) {
+    var s = settings();
+    if (!s.syncUrl) return 'Drive upload is off. Add the sync link in Shop details.';
+    if (!pending) return 'All receipts are uploaded to Google Drive.';
+    if (!navigator.onLine) return pending + ' waiting. They upload automatically when internet is back.';
+    return pending + ' waiting to upload.';
+  }
+
+  async function refreshCounts() {
+    try {
+      var metas = await dbAll();
+      var pending = metas.filter(function (m) { return !m.synced; }).length;
+      $('#tabList').textContent = pending && settings().syncUrl ? 'Saved receipts (' + pending + ')' : 'Saved receipts';
+      return { metas: metas, pending: pending };
+    } catch (e) { return { metas: [], pending: 0 }; }
+  }
+
+  async function refreshList() {
+    var info = await refreshCounts();
+    var metas = info.metas.sort(function (a, b) { return b.created - a.created; });
+    if (!syncing) $('#syncLine').textContent = syncMessage(info.pending);
+    var box = $('#list'); box.innerHTML = '';
+    if (!metas.length) { box.appendChild(el('p', 'empty', 'No receipts yet. Make one and it will appear here.')); }
+    metas.slice(0, listLimit).forEach(function (m) {
+      var row = el('div', 'rec');
+      var b = el('button', 'recmain'); b.type = 'button';
+      b.appendChild(el('b', '', m.name));
+      b.appendChild(el('span', '', m.no + '  |  ' + fmtDate(m.date) + '  |  ' + (m.cur || '') + ' ' + money(m.total)));
+      b.addEventListener('click', function () { openViewer(m.id); });
+      row.appendChild(b);
+      row.appendChild(el('span', 'badge' + (m.synced ? ' ok' : ''), m.synced ? 'Uploaded' : 'On phone'));
+      box.appendChild(row);
+    });
+    $('#more').hidden = metas.length <= listLimit;
+  }
+  $('#more').addEventListener('click', function () { listLimit += 30; refreshList(); });
+
+  // ---------- viewer ----------
+  async function openViewer(id) {
+    var metas = await dbAll();
+    var m = metas.filter(function (x) { return x.id === id; })[0];
+    if (!m) return;
+    currentId = id; showErr('');
+    var body = $('#vBody'); body.innerHTML = '';
+    var blob = m.hasImg === false ? null : await imgGet(id);
+    var has = !!blob;
+    if (has) {
+      currentBlob = blob; currentName = m.fileName;
+      var im = el('img'); im.alt = 'Receipt ' + m.no;
+      im.src = URL.createObjectURL(blob);
+      im.onload = function () { URL.revokeObjectURL(im.src); };
+      body.appendChild(im);
+    } else {
+      currentBlob = null;
+      body.appendChild(el('p', 'gone', 'The image was removed from this phone to save space. You can open it in your Google Drive folder.'));
+    }
+    $('#vShare').hidden = !has; $('#vSave').hidden = !has;
+    $('#viewer').hidden = false;
+  }
+  function closeViewer() { $('#viewer').hidden = true; $('#vBody').innerHTML = ''; }
+  $('#vClose').addEventListener('click', closeViewer);
+  $('#vShare').addEventListener('click', shareImage);
+  $('#vSave').addEventListener('click', saveImage);
+  $('#vDelete').addEventListener('click', async function () {
+    if (!currentId) return;
+    var metas = await dbAll();
+    var m = metas.filter(function (x) { return x.id === currentId; })[0];
+    var msg = m && !m.synced
+      ? 'This receipt has NOT been uploaded to Google Drive yet. Delete it from this phone anyway?'
+      : 'Delete this receipt from this phone? The copy in Google Drive stays.';
+    if (!confirm(msg)) return;
+    await imgDel(currentId); await dbDel(currentId);
+    closeViewer(); refreshList();
+  });
+
+  $('#free').addEventListener('click', async function () {
+    var cutoff = Date.now() - 30 * 24 * 3600 * 1000, n = 0;
+    var metas = await dbAll();
+    for (var i = 0; i < metas.length; i++) {
+      var m = metas[i];
+      if (m.synced && m.hasImg !== false && m.created < cutoff) {
+        await imgDel(m.id); m.hasImg = false; await dbPut(m); n++;
+      }
+    }
+    $('#syncLine').textContent = n ? 'Removed ' + n + ' old uploaded image(s) from this phone.' : 'Nothing to remove. Only uploaded images older than 30 days are removed.';
+  });
+
+  // ---------- upload to Google Drive ----------
+  var syncing = false;
+  function toBase64(blob) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { res(String(r.result).split(',')[1]); };
+      r.onerror = function () { rej(r.error); };
+      r.readAsDataURL(blob);
+    });
+  }
+
+  async function syncAll(manual) {
+    var s = settings();
+    var line = $('#syncLine');
+    if (!s.syncUrl) { if (manual) line.textContent = 'Add the sync link in Shop details first.'; return; }
+    if (!navigator.onLine) { if (manual) line.textContent = 'No internet right now. It will upload automatically later.'; return; }
+    if (syncing) return;
+    syncing = true;
+    try {
+      var metas = (await dbAll()).filter(function (m) { return !m.synced && m.hasImg !== false; })
+        .sort(function (a, b) { return a.created - b.created; });
+      for (var i = 0; i < metas.length; i++) {
+        var m = metas[i];
+        line.textContent = 'Uploading ' + (i + 1) + ' of ' + metas.length + '...';
+        var blob = await imgGet(m.id);
+        if (!blob) { m.hasImg = false; m.synced = true; await dbPut(m); continue; }
+        var payload = {
+          passcode: s.pass, id: m.id, fileName: m.fileName, created: m.created,
+          no: m.no, date: m.date, name: m.name, phone: m.phone, addr: m.addr,
+          products: m.items.map(function (it) { return it.name + ' x' + it.qty + ' @' + it.price; }).join('; '),
+          sub: m.sub, delivery: m.delivery, total: m.total, paid: m.paid,
+          due: Math.max(0, m.total - m.paid), device: m.prefix || '',
+          image: await toBase64(blob)
+        };
+        var res = await fetch(s.syncUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        var j = await res.json();
+        if (j && j.ok) { m.synced = true; m.fileUrl = j.url || ''; await dbPut(m); }
+        else if (j && j.error === 'auth') { line.textContent = 'Wrong sync passcode. Check Shop details.'; syncing = false; refreshCounts(); return; }
+        else { throw new Error((j && j.error) || 'Upload failed'); }
+      }
+    } catch (e) {
+      line.textContent = 'Upload paused (' + (e && e.message ? e.message : 'error') + '). It will try again later.';
+      syncing = false; refreshCounts();
+      return;
+    }
+    syncing = false;
+    refreshList();
+  }
+  $('#syncNow').addEventListener('click', function () { syncAll(true); });
+  window.addEventListener('online', function () { syncAll(false); });
+
   // ---------- start ----------
   loadSettingsUI();
   $('#rNo').value = nextNo();
   $('#rDate').value = todayISO();
   addItem();
   updateSums();
+  refreshCounts();
+  syncAll(false);
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
   // ---------- offline support ----------
   if ('serviceWorker' in navigator) {
